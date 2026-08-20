@@ -1,0 +1,24 @@
+{
+  "name": "02-mini-agent",
+  "version": "1.0.0",
+  "description": "A minimal TypeScript agent loop with two read-only tools.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit false --outDir dist",
+    "dev": "npm run build --silent && node dist/index.js",
+    "demo": "npm run build --silent && node dist/index.js --mock",
+    "debug:mock": "npm run build --silent && node --inspect-brk dist/index.js --mock",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build --silent && node --test dist/*.test.js"
+  },
+  "dependencies": {
+    "openai": "^5.0.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0"
+  }
+}
