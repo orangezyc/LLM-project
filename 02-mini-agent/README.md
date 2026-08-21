@@ -6,7 +6,7 @@
 用户输入 -> 模型选择工具 -> 应用校验并执行 -> 结果返回模型 -> 最终回答
 ```
 
-项目默认使用离线 Mock，因此没有 API Key 也可以观察两次工具调用。配置 OpenAI API Key 后，可以切换到真实 Responses API。
+项目默认使用离线 Mock，因此没有 API Key 也可以观察三次工具调用。配置 OpenAI API Key 后，可以切换到真实 Responses API。
 
 ## 目录
 
@@ -16,7 +16,7 @@ src/
 ├── index.ts       # CLI 入口
 ├── mock-data.ts   # 模拟组件库
 ├── model.ts       # Mock/OpenAI 模型适配器
-├── tools.ts       # 两个只读工具与参数校验
+├── tools.ts       # 三个只读工具与参数校验
 ├── types.ts       # 核心类型
 └── *.test.ts      # Agent Loop 和工具测试
 ```
@@ -39,27 +39,32 @@ npm run demo -- "帮我找一个支持分页、批量选择和虚拟滚动的 Re
 Mock 会依次执行：
 
 ```text
-search_component_docs -> get_component_props -> 最终回答
+search_component_docs -> get_component_props -> get_component_example -> 最终回答
 ```
 
 ## 使用真实模型
 
-复制环境变量模板并填入自己的密钥，`.env` 不应提交到 Git：
+项目已经提供本地 `.env` 和可提交的 `.env.example`。只在 `.env` 中填入自己的密钥：
 
-```bash
-cp .env.example .env
+```env
+OPENAI_API_KEY=你的真实Key
+OPENAI_MODEL=gpt-5.6
 ```
 
-将环境变量加载到当前终端后运行：
+然后直接运行：
 
 ```bash
-set -a
-source .env
-set +a
-npm run dev -- --real "帮我找一个支持分页和虚拟滚动的 React 表格组件"
+npm run real -- "帮我找一个支持分页和虚拟滚动的 React 表格组件"
 ```
 
 只有显式传入 `--real` 才会调用真实 API，避免误产生费用。
+
+真实模型会根据问题动态选择工具，不保证每次调用全部三个工具：
+
+```bash
+npm run real -- "DataTable 有哪些属性？"
+npm run real -- "给我一个 VirtualTable 的使用示例"
+```
 
 ## 验证
 
@@ -71,6 +76,8 @@ npm test
 ## 断点调试
 
 用 VS Code 或 Cursor 单独打开本目录，在 TypeScript 源码中设置断点，然后打开“运行和调试”，选择 `Debug Mini Agent (Mock)` 并按 F5。调试器会先编译代码，再通过 Source Map 停在对应的 TypeScript 行。
+
+在 `.env` 填好 Key 后，可以选择 `Debug Mini Agent (Real)` 调试真实模型调用。
 
 也可以从终端启动 Node 调试端口：
 
