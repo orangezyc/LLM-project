@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { componentDocuments } from "./component-data";
+import { runComponentAgentGraph } from "./component-agent-graph";
 import { executeTool, toolDefinitions } from "./tools";
 import type { EmitAgentEvent } from "./types";
 
@@ -27,72 +27,20 @@ async function emitText(text: string, emit: EmitAgentEvent) {
   }
 }
 
-async function runDemoTool(
-  step: number,
-  name: string,
-  args: Record<string, unknown>,
-  emit: EmitAgentEvent,
-) {
-  const callId = `demo-${step}-${name}`;
-  emit({ type: "step", step, message: "模型规划下一步", at: Date.now() });
-  await sleep(260);
-  emit({ type: "tool_call", step, callId, name, arguments: args, at: Date.now() });
-  const startedAt = Date.now();
-  await sleep(360);
-  const result = await executeTool(name, args);
-  emit({
-    type: "tool_result",
-    step,
-    callId,
-    name,
-    result,
-    durationMs: Date.now() - startedAt,
-    at: Date.now(),
-  });
-  return result;
-}
 
 export async function runDemoAgent(question: string, emit: EmitAgentEvent) {
   const startedAt = Date.now();
-  let step = 1;
-  let toolCount = 0;
-  const explicitComponent = componentDocuments.find((component) =>
-    question.toLowerCase().includes(component.name.toLowerCase()),
-  );
-
-  if (explicitComponent && /属性|props|配置/i.test(question)) {
-    const result = await runDemoTool(step, "get_component_props", { componentName: explicitComponent.name }, emit);
-    toolCount += 1;
-    const props = (result as { props: Array<{ name: string }> }).props.map((prop) => prop.name);
-    await emitText(`${explicitComponent.name} 的关键属性包括 ${props.join("、")}。这些配置来自组件文档，可直接用于页面实现。`, emit);
-  } else if (explicitComponent && /示例|代码|怎么用/i.test(question)) {
-    const result = await runDemoTool(step, "get_component_example", { componentName: explicitComponent.name }, emit);
-    toolCount += 1;
-    const data = result as { componentName: string; example: string };
-    await emitText(`${data.componentName} 的最小示例：\n\n${data.example}`, emit);
-  } else {
-    const framework = /vue/i.test(question) ? "vue" : "react";
-    const searchResult = await runDemoTool(step, "search_component_docs", { query: question, framework }, emit);
-    toolCount += 1;
-    step += 1;
-    const candidates = (searchResult as { components: Array<{ name: string }> }).components;
-
-    if (candidates.length === 0) {
-      await emitText("当前文档库没有找到完全匹配的组件。建议放宽功能条件，或补充目标框架和数据规模。", emit);
-    } else {
-      const componentName = candidates[0].name;
-      const propsResult = await runDemoTool(step, "get_component_props", { componentName }, emit);
-      toolCount += 1;
-      step += 1;
-      const exampleResult = await runDemoTool(step, "get_component_example", { componentName }, emit);
-      toolCount += 1;
-      const props = (propsResult as { props: Array<{ name: string }> }).props.map((prop) => prop.name);
-      const example = (exampleResult as { example: string }).example;
-      await emitText(`推荐 ${componentName}。它与当前需求的匹配度最高，关键配置为 ${props.join("、")}。\n\n示例：\n${example}`, emit);
-    }
-  }
-
-  emit({ type: "done", steps: step, toolCount, durationMs: Date.now() - startedAt });
+// 1. 把问题交给 LangGraph
+  const result = await runComponentAgentGraph(question, { emit });
+  // 2. 把最终答案流式发送给页面
+  await emitText(result.answer, emit);
+// 3. 发送 done 结束事件
+  emit({
+    type: "done",
+    steps: result.step,
+    toolCount: result.toolCount,
+    durationMs: Date.now() - startedAt,
+  });
 }
 
 export async function runLiveAgent(

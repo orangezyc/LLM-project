@@ -6,6 +6,7 @@
 
 - Next.js App Router 全栈架构，API Key 只存在服务端。
 - 基于 OpenAI Responses API 的多轮 Function Calling。
+- Demo 模式使用 LangGraph StateGraph 编排节点、状态和条件边。
 - `search_component_docs`、`get_component_props`、`get_component_example` 三个只读工具。
 - 使用 Zod 校验用户输入和模型生成的工具参数。
 - SSE 事件流同时推送文本、模型步骤、工具调用、工具结果和耗时。
@@ -19,6 +20,11 @@
 Browser Client
   └─ POST /api/agent
        ├─ Demo Agent（无 Key）
+       │    └─ LangGraph
+       │         ├─ classify
+       │         ├─ search / get_props / get_example
+       │         ├─ generate_answer
+       │         └─ fallback
        └─ Live Agent（有 Key）
             ├─ OpenAI Responses API
             ├─ function_call
@@ -65,9 +71,12 @@ OPENAI_MODEL=gpt-5.6
 ## 验证
 
 ```bash
+npm test
 npm run lint
 npm run build
 ```
+
+`npm test` 覆盖三条 LangGraph 路径：需求搜索、指定组件直查、未知组件 fallback。
 
 ## 关键目录
 
@@ -80,7 +89,9 @@ src/
 │   └── page.tsx
 └── lib/agent/
     ├── component-data.ts     # 演示文档数据
-    ├── run-agent.ts          # Demo/Live Agent Loop
+    ├── component-agent-graph.ts      # Demo LangGraph 工作流
+    ├── component-agent-graph.test.ts # 三条路径测试
+    ├── run-agent.ts          # Demo 图入口与 Live Agent Loop
     ├── tools.ts              # Tool Schema 与执行器
     └── types.ts              # SSE 事件协议
 ```
